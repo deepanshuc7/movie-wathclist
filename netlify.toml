@@ -7,6 +7,14 @@
   # Exclude client-side environment variables from secrets scanning
   SECRETS_SCAN_OMIT_KEYS = "VITE_FIREBASE_API_KEY,VITE_FIREBASE_AUTH_DOMAIN,VITE_FIREBASE_PROJECT_ID,VITE_FIREBASE_STORAGE_BUCKET,VITE_FIREBASE_MESSAGING_SENDER_ID,VITE_FIREBASE_APP_ID,VITE_TMDB_API_KEY,VITE_TMDB_BASE_URL"
 
+# Forward TMDB requests so browsers never contact api.themoviedb.org directly.
+# Must stay above the catch-all rule below.
+[[redirects]]
+  from = "/api/tmdb/*"
+  to = "https://api.themoviedb.org/3/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

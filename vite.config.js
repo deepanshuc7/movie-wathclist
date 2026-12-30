@@ -16,6 +16,14 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    open: true
+    open: true,
+    proxy: {
+      // Mirrors the /api/tmdb redirect in netlify.toml
+      '/api/tmdb': {
+        target: 'https://api.themoviedb.org',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/tmdb/, '/3'),
+      },
+    },
   }
 })

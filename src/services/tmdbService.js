@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const TMDB_BASE_URL = import.meta.env.VITE_TMDB_BASE_URL || 'https://api.themoviedb.org/3';
+// Same-origin path forwarded to TMDB by netlify.toml (production) and
+// vite.config.js (local). Some ISPs block api.themoviedb.org in the browser.
+const TMDB_BASE_URL = '/api/tmdb';
 const TMDB_API_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 
