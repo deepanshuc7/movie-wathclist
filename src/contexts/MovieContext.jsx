@@ -6,6 +6,12 @@ import toast from 'react-hot-toast';
 
 const MovieContext = createContext({});
 
+const PENDING_ADD_REASONS = {
+  watchlist: (title) => `Sign in to add “${title}” to your watchlist.`,
+  favorites: (title) => `Sign in to add “${title}” to your favorites.`,
+  watched: (title) => `Sign in to mark “${title}” as watched.`
+};
+
 export const useMovies = () => {
   const context = useContext(MovieContext);
   if (!context) {
@@ -15,11 +21,19 @@ export const useMovies = () => {
 };
 
 export const MovieProvider = ({ children }) => {
-  const { user } = useAuth();
+  const { user, loading: authLoading, openAuthPrompt } = useAuth();
   const [watchlist, setWatchlist] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [watched, setWatched] = useState([]);
   const [loading, setLoading] = useState(false);
+  // uid whose lists are currently held in state
+  const [loadedUid, setLoadedUid] = useState(null);
+  // Add requested before it could be saved: { list, movie }
+  const [pendingAdd, setPendingAdd] = useState(null);
+
+  // Lists are written back whole, so writing before they have loaded would
+  // overwrite whatever the user already saved.
+  const listsReady = Boolean(user) && loadedUid === user.uid;
 
   // Listen to user document changes
   useEffect(() => {
@@ -27,6 +41,7 @@ export const MovieProvider = ({ children }) => {
       setWatchlist([]);
       setFavorites([]);
       setWatched([]);
+      setLoadedUid(null);
       return;
     }
 
@@ -36,7 +51,12 @@ export const MovieProvider = ({ children }) => {
         setWatchlist(data.watchlist || []);
         setFavorites(data.favorites || []);
         setWatched(data.watched || []);
+        setLoadedUid(user.uid);
       }
+    }, (error) => {
+      console.error('Error loading lists:', error);
+      toast.error('Could not load your lists');
+      setPendingAdd(null);
     });
 
     return () => unsubscribe();
@@ -62,13 +82,13 @@ export const MovieProvider = ({ children }) => {
 
   // Watchlist functions
   const addToWatchlist = async (movie) => {
-    if (!user) {
-      toast.error('Please sign in to add movies to watchlist');
+    if (!listsReady) {
+      setPendingAdd({ list: 'watchlist', movie });
       return;
     }
 
     if (isInWatchlist(movie.id)) {
-      toast.error('Movie already in watchlist');
+      toast('Movie already in watchlist');
       return;
     }
 
@@ -88,7 +108,7 @@ export const MovieProvider = ({ children }) => {
   };
 
   const removeFromWatchlist = async (movieId) => {
-    if (!user) return;
+    if (!listsReady) return;
 
     const newWatchlist = watchlist.filter(movie => movie.id !== movieId);
     await updateUserDocument('watchlist', newWatchlist);
@@ -97,13 +117,13 @@ export const MovieProvider = ({ children }) => {
 
   // Favorites functions
   const addToFavorites = async (movie) => {
-    if (!user) {
-      toast.error('Please sign in to add movies to favorites');
+    if (!listsReady) {
+      setPendingAdd({ list: 'favorites', movie });
       return;
     }
 
     if (isInFavorites(movie.id)) {
-      toast.error('Movie already in favorites');
+      toast('Movie already in favorites');
       return;
     }
 
@@ -123,7 +143,7 @@ export const MovieProvider = ({ children }) => {
   };
 
   const removeFromFavorites = async (movieId) => {
-    if (!user) return;
+    if (!listsReady) return;
 
     const newFavorites = favorites.filter(movie => movie.id !== movieId);
     await updateUserDocument('favorites', newFavorites);
@@ -132,13 +152,13 @@ export const MovieProvider = ({ children }) => {
 
   // Watched functions
   const addToWatched = async (movie) => {
-    if (!user) {
-      toast.error('Please sign in to mark movies as watched');
+    if (!listsReady) {
+      setPendingAdd({ list: 'watched', movie });
       return;
     }
 
     if (isWatched(movie.id)) {
-      toast.error('Movie already marked as watched');
+      toast('Movie already marked as watched');
       return;
     }
 
@@ -165,7 +185,7 @@ export const MovieProvider = ({ children }) => {
   };
 
   const removeFromWatched = async (movieId) => {
-    if (!user) return;
+    if (!listsReady) return;
 
     const newWatched = watched.filter(movie => movie.id !== movieId);
     await updateUserDocument('watched', newWatched);
@@ -184,6 +204,26 @@ export const MovieProvider = ({ children }) => {
   const isWatched = (movieId) => {
     return watched.some(movie => movie.id === movieId);
   };
+
+  // Finish an add that had to wait for sign-in and/or for the lists to load
+  useEffect(() => {
+    if (!pendingAdd || authLoading) return;
+
+    const { list, movie } = pendingAdd;
+    if (!user) {
+      openAuthPrompt({ reason: PENDING_ADD_REASONS[list](movie.title) });
+      return;
+    }
+    if (!listsReady) return;
+
+    setPendingAdd(null);
+    const add = { watchlist: addToWatchlist, favorites: addToFavorites, watched: addToWatched }[list];
+    add(movie).catch(() => {}); // already reported by updateUserDocument
+    // The add functions are recreated every render; the state below is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingAdd, authLoading, user, listsReady, openAuthPrompt]);
+
+  const cancelPendingAdd = () => setPendingAdd(null);
 
   // Get movie stats
   const getMovieStats = () => {
@@ -208,6 +248,8 @@ export const MovieProvider = ({ children }) => {
     favorites,
     watched,
     loading,
+    listsReady,
+    cancelPendingAdd,
     
     // Watchlist functions
     addToWatchlist,

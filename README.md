@@ -6,6 +6,7 @@ A modern, responsive movie watchlist application built with React, Vite, Firebas
 
 ## ✨ Features
 
+- **👀 Browse Without an Account**: Sign-in is only needed to save movies; the movie you picked is added once you log in
 - **🔐 User Authentication**: Firebase Auth with email/password and Google sign-in
 - **🎭 Movie Discovery**: Browse popular, top-rated, and upcoming movies
 - **🔍 Search Functionality**: Search for movies using TMDB API
@@ -14,12 +15,12 @@ A modern, responsive movie watchlist application built with React, Vite, Firebas
 - **✅ Watched Movies**: Track movies you've already watched
 - **📱 Responsive Design**: Works on desktop, tablet, and mobile
 - **🔄 Real-time Sync**: Data syncs across devices using Firestore
-- **🎨 Modern UI**: Beautiful interface with Tailwind CSS
+- **🎨 Modern UI**: Dark, cinematic interface built with Tailwind CSS and shadcn/ui
 
 ## 🛠️ Tech Stack
 
 - **Frontend**: React 18, Vite
-- **Styling**: Tailwind CSS
+- **Styling**: Tailwind CSS, shadcn/ui
 - **Authentication**: Firebase Auth
 - **Database**: Cloud Firestore
 - **API**: The Movie Database (TMDB) API

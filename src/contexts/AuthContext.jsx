@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -14,6 +14,23 @@ import toast from 'react-hot-toast';
 
 const AuthContext = createContext({});
 
+const AUTH_ERROR_MESSAGES = {
+  'auth/invalid-credential': 'Incorrect email or password.',
+  'auth/wrong-password': 'Incorrect email or password.',
+  'auth/user-not-found': 'Incorrect email or password.',
+  'auth/invalid-email': 'That email address looks invalid.',
+  'auth/email-already-in-use': 'An account with this email already exists. Try signing in.',
+  'auth/weak-password': 'Use a password with at least 6 characters.',
+  'auth/too-many-requests': 'Too many attempts. Please try again later.',
+  'auth/network-request-failed': 'Network error. Check your connection and try again.',
+  'auth/popup-blocked': 'Your browser blocked the sign-in popup.'
+};
+
+const getAuthErrorMessage = (error) => AUTH_ERROR_MESSAGES[error.code] || error.message;
+
+const isDismissedPopup = (error) =>
+  error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request';
+
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
@@ -24,12 +41,20 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  // True until Firebase has told us whether there is an existing session
   const [loading, setLoading] = useState(true);
+  // null when closed, otherwise { mode: 'signin' | 'signup', reason?: string }
+  const [authPrompt, setAuthPrompt] = useState(null);
+
+  const openAuthPrompt = useCallback((options = {}) => {
+    setAuthPrompt({ mode: 'signin', ...options });
+  }, []);
+
+  const closeAuthPrompt = useCallback(() => setAuthPrompt(null), []);
 
   // Sign up with email and password
   const signUp = async (email, password, displayName) => {
     try {
-      setLoading(true);
       const result = await createUserWithEmailAndPassword(auth, email, password);
       
       // Update user profile with display name
@@ -54,33 +79,27 @@ export const AuthProvider = ({ children }) => {
       return result;
     } catch (error) {
       console.error('Sign up error:', error);
-      toast.error(error.message);
+      toast.error(getAuthErrorMessage(error));
       throw error;
-    } finally {
-      setLoading(false);
     }
   };
 
   // Sign in with email and password
   const signIn = async (email, password) => {
     try {
-      setLoading(true);
       const result = await signInWithEmailAndPassword(auth, email, password);
       toast.success('Signed in successfully!');
       return result;
     } catch (error) {
       console.error('Sign in error:', error);
-      toast.error(error.message);
+      toast.error(getAuthErrorMessage(error));
       throw error;
-    } finally {
-      setLoading(false);
     }
   };
 
   // Sign in with Google
   const signInWithGoogle = async () => {
     try {
-      setLoading(true);
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       
@@ -102,11 +121,10 @@ export const AuthProvider = ({ children }) => {
       toast.success('Signed in with Google successfully!');
       return result;
     } catch (error) {
+      if (isDismissedPopup(error)) return null;
       console.error('Google sign in error:', error);
-      toast.error(error.message);
+      toast.error(getAuthErrorMessage(error));
       throw error;
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -158,6 +176,7 @@ export const AuthProvider = ({ children }) => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setUser(user);
       setLoading(false);
+      if (user) setAuthPrompt(null);
     });
 
     return unsubscribe;
@@ -166,6 +185,9 @@ export const AuthProvider = ({ children }) => {
   const value = {
     user,
     loading,
+    authPrompt,
+    openAuthPrompt,
+    closeAuthPrompt,
     signUp,
     signIn,
     signInWithGoogle,
