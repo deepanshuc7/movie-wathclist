@@ -12,25 +12,17 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <MovieProvider>
         <App />
         <Toaster
-          position="top-right"
+          position="top-center"
           toastOptions={{
             duration: 3000,
             style: {
-              background: '#363636',
-              color: '#fff',
+              background: '#1a1c24',
+              color: '#f9f9f9',
+              border: '1px solid rgb(255 255 255 / 0.1)',
+              borderRadius: '9999px',
+              fontSize: '14px',
             },
-            success: {
-              duration: 3000,
-              theme: {
-                primary: '#4aed88',
-              },
-            },
-            error: {
-              duration: 4000,
-              theme: {
-                primary: '#ff4b4b',
-              },
-            },
+            error: { duration: 4000 },
           }}
         />
       </MovieProvider>
